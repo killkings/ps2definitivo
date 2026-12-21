@@ -162,6 +162,29 @@
     box-shadow:0 18px 44px rgba(0,0,0,.6)}
   .toast.show{opacity:1; transform:translate(-50%,0)}
 
+  .avatar{border:0;color:#fff}
+  .modal{position:fixed;inset:0;z-index:50;display:none;place-items:center;background:rgba(2,4,10,.78);backdrop-filter:blur(10px);padding:18px}
+  .modal.open{display:grid}
+  .sheet{width:min(560px,100%);max-height:88vh;overflow:auto;background:rgba(16,20,34,.97);border:1px solid var(--line);border-radius:22px;padding:24px;box-shadow:0 30px 90px rgba(0,0,0,.7)}
+  .sheet h2{font-family:"Chakra Petch",sans-serif;margin:0 0 6px}
+  .sheet p{color:var(--muted);line-height:1.55}
+  .profile-list{display:grid;gap:10px;margin:18px 0}
+  .profile-row{display:flex;align-items:center;gap:13px;width:100%;text-align:left;background:rgba(255,255,255,.06);border:1px solid var(--line);color:#fff;border-radius:16px;padding:12px 14px}
+  .profile-row.on{border-color:#fff;background:rgba(255,255,255,.12)}
+  .profile-dot{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:800;flex:none}
+  .profile-row small{display:block;color:var(--muted);margin-top:2px}
+  .form{display:grid;gap:12px;margin-top:16px}
+  .form label{display:grid;gap:6px;color:#dbe2f5;font-weight:700;font-size:14px}
+  .form input[type=text],.form input[type=number],.form input[type=file]{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:12px;color:#fff;padding:12px;min-height:46px;width:100%}
+  .check{display:flex!important;grid-template-columns:none;align-items:center;gap:10px!important}
+  .check input{width:20px;height:20px}
+  .row-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .admin{display:none;margin-top:34px}
+  .admin.open{display:block}
+  .admin-list{display:grid;gap:9px;margin-top:14px}
+  .admin-item{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+  .admin-item span{flex:1;font-weight:700}
+  .danger{background:rgba(255,80,80,.14);border:1px solid rgba(255,120,120,.45);color:#ffd7d7;border-radius:999px;padding:8px 14px;font-weight:800}
   @media (max-width:640px){
     .top-right{flex:1 1 100%}
     .search{flex:1}
@@ -191,7 +214,7 @@
         <input id="search" type="search" placeholder="Buscar jogo" aria-label="Buscar jogo na biblioteca">
       </label>
       <span class="clock" id="clock" aria-hidden="true">--:--</span>
-      <span class="avatar" aria-hidden="true">U</span>
+      <button class="avatar" id="btnProfile" type="button" aria-label="Trocar perfil">U</button>
     </div>
   </header>
 
@@ -214,6 +237,19 @@
     <p class="sub">Navegue com as setas do teclado ou com o controle. <span class="sym x">✕</span> / Enter abre o jogo.</p>
     <div class="grid" id="grid"></div>
     <p class="empty" id="empty">Nenhum jogo com esse nome por aqui ainda.</p>
+  </section>
+
+  <section class="panel admin" id="adminPanel" aria-label="Painel do administrador">
+    <h3>Painel adm</h3>
+    <p>Adiciona um card na biblioteca deste perfil. A capa fica salva neste aparelho; ao jogar, o emulador pede o arquivo do jogo.</p>
+    <form class="form" id="adminForm">
+      <label>Título do jogo<input type="text" id="admTitle" required maxlength="80" placeholder="Ex.: Meu jogo de PS2"></label>
+      <label>Ano<input type="number" id="admYear" min="2000" max="2013" placeholder="2004"></label>
+      <label>Gênero<input type="text" id="admGenre" maxlength="40" placeholder="Aventura"></label>
+      <label>Capa do jogo<input type="file" id="admCover" accept="image/*"></label>
+      <div class="row-actions"><button class="btn-play" type="submit">Adicionar card</button></div>
+    </form>
+    <div class="admin-list" id="adminList"></div>
   </section>
 
   <section class="player" id="player" aria-label="Emulador">
@@ -278,6 +314,21 @@
   </footer>
 </div>
 
+<div class="modal" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+  <div class="sheet">
+    <h2 id="profileTitle">Quem vai jogar?</h2>
+    <p>Perfis locais deste aparelho, estilo PS5. Cada perfil tem sua biblioteca de cards.</p>
+    <div class="profile-list" id="profileList"></div>
+    <form class="form" id="profileForm">
+      <label>Novo perfil<input type="text" id="profileName" required maxlength="30" placeholder="Nome"></label>
+      <label class="check"><input type="checkbox" id="profileAdmin"> Este perfil é adm</label>
+      <div class="row-actions">
+        <button class="btn-play" type="submit">Criar perfil</button>
+        <button class="btn-ghost" type="button" id="btnCloseProfile">Fechar</button>
+      </div>
+    </form>
+  </div>
+</div>
 <div class="hintbar" aria-hidden="true">
   <span><span class="sym x">✕</span> Abrir</span>
   <span><span class="sym o">○</span> Voltar</span>
@@ -375,7 +426,7 @@ function ghostEl(label, meta, action){
 function render(filter){
   grid.innerHTML = "";
   var q = (filter || "").trim().toLowerCase();
-  var shown = GAMES.filter(function(g){
+  var shown = allGames().filter(function(g){
     return !q || (g.title + " " + g.short + " " + g.genre).toLowerCase().indexOf(q) > -1;
   });
   shown.forEach(function(g){ grid.appendChild(cardEl(g, grid.children.length)); });
@@ -487,7 +538,7 @@ function pollPad(){
     else if (btn(12) || ay < -.55) dir = -columns();
     if (dir !== null && now > padCool) {
       focusCard(focused + dir, true);
-      var g = GAMES[focused];
+      var g = allGames()[focused];
       if (g) setHero(g);
       padCool = now + 210;
     }
@@ -508,7 +559,83 @@ function tickClock(){
 tickClock();
 setInterval(tickClock, 20000);
 
-setHero(GAMES[0]);
+
+/* ---------- perfis locais + painel adm ---------- */
+var PROFILE_KEY="ps2definitivo_profiles_v1";
+var COLORS=["linear-gradient(140deg,#2e7bff,#7b2eff)","linear-gradient(140deg,#00a86b,#7ee23c)","linear-gradient(140deg,#ff7a18,#ff2e88)","linear-gradient(140deg,#00c2ff,#0057ff)","linear-gradient(140deg,#ffb300,#ff5e3a)"];
+function esc(t){return String(t||"").replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function loadProfiles(){
+  try{var raw=JSON.parse(localStorage.getItem(PROFILE_KEY)||"null"); if(raw&&raw.profiles&&raw.profiles.length) return raw;}catch(e){}
+  return {active:"uriel",profiles:[{id:"uriel",name:"Uriel",admin:true,color:0,games:[]}]};
+}
+var profileState=loadProfiles();
+function saveProfiles(){try{localStorage.setItem(PROFILE_KEY,JSON.stringify(profileState));}catch(e){toast("Sem espaço neste aparelho pra salvar capa ou perfil.");}}
+function activeProfile(){return profileState.profiles.filter(function(p){return p.id===profileState.active;})[0]||profileState.profiles[0];}
+function allGames(){return GAMES.concat(activeProfile().games||[]);}
+function refreshProfileUI(){
+  var p=activeProfile(), av=document.getElementById("btnProfile");
+  av.textContent=(p.name||"?").trim().charAt(0).toUpperCase();
+  av.style.background=COLORS[p.color%COLORS.length];
+  av.setAttribute("aria-label","Perfil "+p.name+(p.admin?", administrador":"")+". Trocar perfil");
+  document.getElementById("adminPanel").classList.toggle("open",!!p.admin);
+  var list=document.getElementById("profileList"); list.innerHTML="";
+  profileState.profiles.forEach(function(pr){
+    var b=document.createElement("button"); b.type="button"; b.className="profile-row"+(pr.id===p.id?" on":"");
+    b.innerHTML='<span class="profile-dot" style="background:'+COLORS[pr.color%COLORS.length]+'">'+esc((pr.name||"?").charAt(0).toUpperCase())+'</span><span><b>'+esc(pr.name)+'</b><small>'+(pr.admin?"Adm · ":"")+(pr.games?pr.games.length:0)+' card(s) próprios</small></span>';
+    b.addEventListener("click",function(){profileState.active=pr.id;saveProfiles();refreshProfileUI();render(document.getElementById("search").value);setHero(allGames()[0]);document.getElementById("profileModal").classList.remove("open");toast("Perfil "+pr.name+" ativo.");});
+    list.appendChild(b);
+  });
+  var al=document.getElementById("adminList"); al.innerHTML="";
+  (p.games||[]).forEach(function(g,idx){
+    var row=document.createElement("div"); row.className="admin-item";
+    row.innerHTML="<span>"+esc(g.title)+"</span>";
+    var del=document.createElement("button"); del.type="button"; del.className="danger"; del.textContent="Remover";
+    del.addEventListener("click",function(){p.games.splice(idx,1);saveProfiles();refreshProfileUI();render(document.getElementById("search").value);toast("Card removido.");});
+    row.appendChild(del); al.appendChild(row);
+  });
+}
+document.getElementById("btnProfile").addEventListener("click",function(){refreshProfileUI();document.getElementById("profileModal").classList.add("open");});
+document.getElementById("btnCloseProfile").addEventListener("click",function(){document.getElementById("profileModal").classList.remove("open");});
+document.getElementById("profileModal").addEventListener("click",function(e){if(e.target===this)this.classList.remove("open");});
+document.getElementById("profileForm").addEventListener("submit",function(e){
+  e.preventDefault();
+  var name=document.getElementById("profileName").value.trim(); if(!name)return;
+  var id="p"+Date.now().toString(36);
+  profileState.profiles.push({id:id,name:name,admin:document.getElementById("profileAdmin").checked,color:profileState.profiles.length%COLORS.length,games:[]});
+  profileState.active=id; saveProfiles(); e.target.reset(); refreshProfileUI(); render(""); setHero(allGames()[0]);
+  document.getElementById("profileModal").classList.remove("open"); toast("Perfil "+name+" criado.");
+});
+document.getElementById("adminForm").addEventListener("submit",function(e){
+  e.preventDefault();
+  var p=activeProfile(); if(!p.admin){toast("Só perfil adm adiciona card.");return;}
+  var title=document.getElementById("admTitle").value.trim(); if(!title)return;
+  var year=document.getElementById("admYear").value||"PS2";
+  var genre=document.getElementById("admGenre").value.trim()||"PS2";
+  var file=document.getElementById("admCover").files[0];
+  function add(cover){
+    p.games=p.games||[];
+    p.games.push({id:"custom-"+Date.now().toString(36),title:title,short:title,cover:cover||GAMES[0].cover,alt:"Capa de "+title,badge:"MEU",year:String(year),genre:genre,publisher:"Sua biblioteca",players:"1 jogador",accent:"#00c2ff",desc:title+" na sua biblioteca. Abre o emulador e escolhe o arquivo do jogo no seu aparelho."});
+    saveProfiles(); e.target.reset(); refreshProfileUI(); render("");
+    toast("Card adicionado na biblioteca de "+p.name+".");
+    document.querySelector(".library").scrollIntoView({behavior:"smooth"});
+  }
+  if(!file){add("");return;}
+  var reader=new FileReader();
+  reader.onload=function(){
+    var img=new Image();
+    img.onload=function(){
+      var max=520, scale=Math.min(1,max/Math.max(img.width,img.height));
+      var c=document.createElement("canvas"); c.width=Math.round(img.width*scale); c.height=Math.round(img.height*scale);
+      c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+      add(c.toDataURL("image/jpeg",.82));
+    };
+    img.onerror=function(){add("");};
+    img.src=reader.result;
+  };
+  reader.readAsDataURL(file);
+});
+refreshProfileUI();
+setHero(allGames()[0]);
 render("");
 </script>
 </body>
